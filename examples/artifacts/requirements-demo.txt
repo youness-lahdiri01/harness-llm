@@ -1,0 +1,2 @@
+# Deliberately old dependency for exercising advisory lookup; never installed.
+requests==2.19.1

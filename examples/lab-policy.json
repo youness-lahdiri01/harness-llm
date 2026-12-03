@@ -1,0 +1,15 @@
+{
+  "targets": [
+    {
+      "origin": "http://127.0.0.1:8081",
+      "addresses": ["127.0.0.1"],
+      "paths": ["/"],
+      "excluded_paths": ["/logout"],
+      "methods": ["GET", "HEAD", "OPTIONS", "POST"],
+      "tcp_ports": [8081]
+    }
+  ],
+  "request_limit": 100,
+  "min_interval_seconds": 0.25,
+  "services": {"osv": false}
+}

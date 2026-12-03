@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<items burpVersion="fixture">
+  <item>
+    <url>http://127.0.0.1:8081/account</url>
+    <host ip="127.0.0.1">127.0.0.1</host>
+    <port>8081</port>
+    <protocol>http</protocol>
+    <method>GET</method>
+    <request base64="false"><![CDATA[GET /account HTTP/1.1
+Host: 127.0.0.1:8081
+
+]]></request>
+    <response base64="false"><![CDATA[HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+
+{"authenticated":false}
+]]></response>
+  </item>
+</items>

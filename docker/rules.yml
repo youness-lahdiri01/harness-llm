@@ -1,0 +1,21 @@
+rules:
+  - id: python-dynamic-eval
+    languages: [python]
+    severity: WARNING
+    message: Dynamic evaluation; trace whether untrusted input can reach this call.
+    pattern: eval(...)
+  - id: python-shell-enabled
+    languages: [python]
+    severity: WARNING
+    message: Shell execution enabled; review command construction and input origins.
+    pattern: subprocess.$FUNC(..., shell=True, ...)
+  - id: python-tls-disabled
+    languages: [python]
+    severity: WARNING
+    message: TLS verification disabled; inspect the execution context.
+    pattern: requests.$FUNC(..., verify=False, ...)
+  - id: javascript-dynamic-eval
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Dynamic evaluation; trace whether untrusted input can reach this call.
+    pattern: eval(...)
