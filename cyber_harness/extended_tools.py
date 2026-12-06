@@ -8,7 +8,7 @@ import time
 import xml.etree.ElementTree as ET
 from urllib.parse import urlencode, urlsplit
 
-from . import dns_tools
+from . import dns_tools, virustotal
 from .burp import BurpTools, validate_endpoint
 from .network import HTTPClient, NetworkPolicy, exchange, origin
 from .worker import DockerWorker
@@ -38,6 +38,8 @@ def definitions():
          {"path": text}, []),
         ("dependency_scan", "Audit pinned requirements.txt or package-lock.json packages against OSV. Requires services.osv=true; no packages are installed.",
          {"path": text}, ["path"]),
+        ("virustotal_lookup", "Get the last existing VirusTotal report for a file SHA-256. Only the digest is sent. Missing reports and zero detections do not establish safety.",
+         {"sha256": text}, ["sha256"]),
         ("zap_import_har", "Import captured traffic into a local ZAP instance for passive checks. Never replays requests.",
          {"path": text}, ["path"]),
         ("zap_alerts", "Read existing ZAP alerts filtered to an authorized base URL.", {"url": text}, ["url"]),
@@ -98,7 +100,9 @@ class ExtendedTools(BurpTools):
                 "burp_endpoint": self.burp_endpoint,
                 "targets": [list(t["identity"]) for t in self.network.targets],
                 "network_requests_remaining": self.network.limit - self.network.used,
-                "dns_configured": bool(self.network.dns_server), "osv_enabled": self.network.osv_enabled}
+                "dns_configured": bool(self.network.dns_server), "osv_enabled": self.network.osv_enabled,
+                "virustotal_enabled": self.network.virustotal_enabled,
+                "virustotal_key_configured": virustotal.key_configured()}
 
     def _headers(self, path):
         if not path:
@@ -168,6 +172,9 @@ class ExtendedTools(BurpTools):
 
     def dns_lookup(self, host, record_type="A"):
         return dns_tools.lookup(self.network, host, record_type)
+
+    def virustotal_lookup(self, sha256):
+        return virustotal.lookup(self.network, sha256)
 
     def browser_visit(self, url, actions="[]", headers_path=""):
         self.network.target(url)

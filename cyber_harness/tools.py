@@ -6,6 +6,7 @@ from collections import Counter, defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import virustotal
 from .extended_tools import ExtendedTools, definitions
 from .worker import UnavailableError
 
@@ -105,6 +106,8 @@ class ToolRegistry(ExtendedTools):
                 names.add("burp_status")
             if self.network.osv_enabled:
                 names.add("dependency_scan")
+            if self.network.virustotal_enabled and virustotal.key_configured():
+                names.add("virustotal_lookup")
         return [tool for tool in TOOLS if tool["function"]["name"] in names]
 
     def execute(self, name, args):

@@ -52,8 +52,9 @@ class NetworkPolicy:
         if not isinstance(config.get("targets", []), list) or len(config.get("targets", [])) > 64:
             raise ValueError("targets must be a list of at most 64 origins")
         services = config.get("services", {})
-        if not isinstance(services, dict) or set(services) - {"osv"} or type(services.get("osv", False)) is not bool:
-            raise ValueError("services supports only an osv boolean")
+        if (not isinstance(services, dict) or set(services) - {"osv", "virustotal"}
+                or any(type(enabled) is not bool for enabled in services.values())):
+            raise ValueError("services accepts boolean settings for osv and virustotal")
         self.targets = []
         for item in config.get("targets", []):
             if not isinstance(item, dict) or set(item) - {"origin", "addresses", "methods", "paths", "excluded_paths", "tcp_ports"}:
@@ -96,7 +97,8 @@ class NetworkPolicy:
         self.used = 0
         self.last_request = 0
         self.deadline = None
-        self.osv_enabled = config.get("services", {}).get("osv", False) is True
+        self.osv_enabled = services.get("osv", False)
+        self.virustotal_enabled = services.get("virustotal", False)
         self.dns_server = config.get("dns_server")
         if self.dns_server:
             self.dns_server = str(ipaddress.ip_address(self.dns_server))
@@ -145,6 +147,30 @@ class NetworkPolicy:
         if not matches:
             raise PermissionError("Host is outside target policy")
         return matches
+
+    def public_service_address(self, host):
+        """Resolve a fixed service host once and return a public unicast IP for TLS pinning."""
+        resolved = queue.Queue(maxsize=1)
+
+        def resolve():
+            try:
+                resolved.put(socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM))
+            except OSError as exc:
+                resolved.put(exc)
+
+        threading.Thread(target=resolve, daemon=True).start()
+        try:
+            addresses = resolved.get(timeout=self.timeout())
+        except queue.Empty as exc:
+            raise TimeoutError("External service DNS lookup timed out") from exc
+        if isinstance(addresses, Exception):
+            raise addresses
+        if not addresses:
+            raise OSError("External service DNS returned no addresses")
+        address = ipaddress.ip_address(addresses[0][4][0])
+        if not address.is_global or address.is_multicast:
+            raise PermissionError("External service resolved to a non-public address")
+        return str(address)
 
 
 class PinnedHTTP(http.client.HTTPConnection):
@@ -260,22 +286,7 @@ class HTTPClient:
         if not self.policy.osv_enabled:
             raise PermissionError("Dependency advisory queries require services.osv=true in the policy")
         self.policy.consume()
-        resolved = queue.Queue(maxsize=1)
-        def resolve():
-            try:
-                resolved.put(socket.getaddrinfo("api.osv.dev", 443, type=socket.SOCK_STREAM))
-            except OSError as exc:
-                resolved.put(exc)
-        threading.Thread(target=resolve, daemon=True).start()
-        try:
-            addresses = resolved.get(timeout=self.policy.timeout())
-        except queue.Empty as exc:
-            raise TimeoutError("Advisory service DNS lookup timed out") from exc
-        if isinstance(addresses, Exception):
-            raise addresses
-        address = addresses[0][4][0]
-        if not ipaddress.ip_address(address).is_global:
-            raise PermissionError("Advisory service resolved to a non-public address")
+        address = self.policy.public_service_address("api.osv.dev")
         result = exchange("https://api.osv.dev/v1/querybatch", address, "POST", {"Content-Type": "application/json"},
                           json.dumps({"queries": queries}).encode(), self.policy.timeout())
         if result["status_code"] != 200 or result["body_truncated"]:
